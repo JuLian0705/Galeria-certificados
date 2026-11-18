@@ -1,59 +1,584 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="h-full">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Galeria de certificaciones</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<link rel="stylesheet" href="assets/main.css" />
-<link rel="stylesheet" href="assets/Queris.css" />
+<title>Galería de certificaciones</title>
+<meta name="theme-color" content="#107c10">
 <link rel="icon" href="assets/img/icono-certificado.png">
-</head>
-<body>
-<div class="white-overlay"></div>
 
-  <div class="container">
-    <div class="loader">
+<!-- Tailwind CSS v4 (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+<!-- Material Design: tipografía Roboto + Material Symbols -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0,0" rel="stylesheet">
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  // Worker de PDF.js: renderiza más rápido y quita la advertencia de consola
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+</script>
+
+<style>
+  /* ===== Tokens Material Design 3 (tema oscuro) ===== */
+  :root{
+    --md-primary: #107c10;            /* verde principal */
+    --md-on-primary: #ffffff;
+    --md-primary-container: #ffffff;
+    --md-surface: #f4f6f4;            /* blanco grisáceo */
+    --md-surface-container: #ffffff;
+    --md-surface-high: rgba(255,255,255,.8);
+    --md-on-surface: #121212;
+    --md-on-surface-variant: #545c66;
+    --md-outline: rgba(0,0,0,.08);
+    --xb-green: #107c10;
+    --xb-dark: #0b5a0b;
+    --xb-lime: #5dc21e;
+    --glow: 0 0 0 3px var(--xb-green), 0 0 32px 6px rgba(93,194,30,.45), 0 22px 40px rgba(16,60,16,.22);
+    --elev-1: 0 1px 2px rgba(0,0,0,.3), 0 1px 3px 1px rgba(0,0,0,.15);
+    --elev-3: 0 6px 18px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.08);
+    --elev-5: 0 8px 12px 6px rgba(0,0,0,.15), 0 4px 4px rgba(0,0,0,.3);
+  }
+  body{ font-family: 'Roboto', system-ui, sans-serif; letter-spacing:.01em; }
+  /* Evita que la página se desplace hacia los lados en el celular */
+  html, body{ max-width:100%; overflow-x:hidden; overscroll-behavior-x:none; }
+  @supports (overflow:clip){ html, body{ overflow-x:clip; } }
+  .material-symbols-rounded{ font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+
+  /* ===== Fondo ===== */
+  .bg-aurora{
+    background:
+      radial-gradient(60rem 40rem at 50% 120%, rgba(93,194,30,.28), transparent 60%),
+      radial-gradient(45rem 35rem at -10% -10%, rgba(16,124,16,.16), transparent 60%),
+      radial-gradient(40rem 30rem at 110% 5%, rgba(93,194,30,.14), transparent 60%),
+      repeating-linear-gradient(135deg, rgba(16,124,16,.025) 0 2px, transparent 2px 22px),
+      linear-gradient(180deg, #ffffff 0%, #f3f7f2 60%, #e9f2e6 100%);
+    background-attachment: fixed;
+  }
+  /* Ondas de luz que se mueven lento (fondo tipo menú de consola) */
+  .ambient{ position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+  .ambient::before, .ambient::after{
+    content:""; position:absolute; width:140vmax; height:140vmax; left:-20vmax; top:-20vmax;
+    background: conic-gradient(from 0deg, transparent 0 60%, rgba(93,194,30,.10) 70%, transparent 80%);
+    animation: spin 40s linear infinite; filter: blur(30px);
+  }
+  .ambient::after{ animation-duration: 65s; animation-direction: reverse; opacity:.7; }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+  /* Partículas de luz */
+  .particles span{
+    position:absolute; bottom:-10px; width:4px; height:4px; border-radius:50%;
+    background: var(--xb-lime); opacity:0; box-shadow:0 0 10px 2px rgba(93,194,30,.7);
+    animation: rise linear infinite;
+  }
+  @keyframes rise{
+    0%{ transform: translateY(0) scale(.6); opacity:0; }
+    15%{ opacity:.8; }
+    100%{ transform: translateY(-105vh) scale(1); opacity:0; }
+  }
+  main, header{ position:relative; z-index:1; }
+
+  /* ===== Loader (carga.js agrega body.loaded a los 3.5 s) ===== */
+  .loader-screen, .white-overlay{
+    transition: opacity .7s ease, visibility .7s ease;
+    /* respaldo: se oculta solo aunque carga.js no cargue */
+    animation: hideLoader .7s ease 4s forwards;
+  }
+  body.loaded .loader-screen,
+  body.loaded .white-overlay{ opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+  @keyframes hideLoader{ to{ opacity:0; visibility:hidden; pointer-events:none; } }
+  .loader span{
+    display:inline-block; color: var(--xb-green);
+    text-shadow: 0 0 18px rgba(93,194,30,.55), 0 0 40px rgba(93,194,30,.35);
+    animation: bounce 1.4s cubic-bezier(.2,0,0,1) infinite;
+  }
+  .loader span:nth-child(2){ animation-delay: .12s; }
+  .loader span:nth-child(3){ animation-delay: .24s; }
+  .loader span:nth-child(4){ animation-delay: .36s; }
+  @keyframes bounce{
+    0%,100%{ transform: translateY(0); opacity:.5; }
+    40%{ transform: translateY(-18px); opacity:1; }
+  }
+  /* Destello del HOLA en el "golpe" del sonido de inicio */
+  .loader.hit{ animation: holaHit .9s cubic-bezier(.2,0,0,1); }
+  @keyframes holaHit{
+    0%{ transform: scale(1); filter: drop-shadow(0 0 0 rgba(93,194,30,0)); }
+    25%{ transform: scale(1.12); filter: drop-shadow(0 0 30px rgba(93,194,30,.9)); }
+    100%{ transform: scale(1); filter: drop-shadow(0 0 0 rgba(93,194,30,0)); }
+  }
+  .boot-ring{ position:absolute; width:120px; height:120px; border-radius:50%;
+    border:3px solid var(--xb-lime); opacity:0; pointer-events:none; }
+  .boot-ring.go{ animation: ring 1.1s cubic-bezier(.2,0,0,1) forwards; }
+  @keyframes ring{ 0%{ transform:scale(.4); opacity:.9; } 100%{ transform:scale(6); opacity:0; } }
+  .sound-hint{ transition: opacity .4s; }
+  @keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+
+  /* Botones de flecha: limpiar estilos por defecto del navegador */
+  .arrow{ border:1px solid rgba(16,124,16,.25) !important; outline:none; -webkit-tap-highlight-color:transparent;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--xb-green) !important;
+    transition: transform .2s ease, background .2s ease, box-shadow .2s ease; }
+  .arrow:hover{ background: var(--xb-green) !important; color:#fff !important; transform: translateY(-50%) scale(1.08);
+    box-shadow: 0 0 0 3px rgba(93,194,30,.35), 0 0 24px rgba(93,194,30,.55) !important; }
+  .arrow:focus-visible{ outline:2px solid var(--md-primary); outline-offset:3px; }
+
+  /* ===== Carrusel (modal.js posiciona con translateX/scale/rotateY) ===== */
+  .wrap{ touch-action: pan-y; }
+  /* Recorta las tarjetas que quedan fuera de pantalla (sin cortar el brillo arriba/abajo) */
+  .stage{ overflow:hidden; }
+  @supports (overflow:clip){ .stage{ overflow-x:clip; overflow-y:visible; } }
+  .carousel{ perspective: 1400px; transform-style: preserve-3d; }
+  .item{
+    position:absolute; top:20px; left:0;
+    width:240px; height:320px;
+    transition: transform .55s cubic-bezier(.2,0,0,1), opacity .45s ease, box-shadow .3s ease;
+    will-change: transform, opacity;
+  }
+  .item.far{ pointer-events:none; }
+  .card{ transition: box-shadow .35s ease, filter .35s ease; filter: brightness(.88); }
+  .item.is-active .card{ box-shadow: var(--glow) !important; filter:none; }
+  .card{ background: linear-gradient(160deg, #1f2d22, #121a14) !important; border-color: rgba(93,194,30,.25) !important;
+          box-shadow: 0 10px 28px rgba(10,40,12,.28), 0 2px 6px rgba(0,0,0,.18) !important; }
+  .card .frame{ background: radial-gradient(circle at 50% 40%, #2e4032, #18231a); }
+  .card .frame img{ box-shadow: 0 6px 18px rgba(0,0,0,.45); border-radius:6px; }
+  .caption{ border-top:1px solid rgba(255,255,255,.06); color:#e8f3e6; }
+  .caption .material-symbols-rounded{ color: var(--xb-lime) !important; }
+  .item.is-active .card .caption{ background: linear-gradient(90deg, var(--xb-dark), var(--xb-green) 60%, var(--xb-lime)); border-color:transparent; }
+  .item.is-active .card .caption, .item.is-active .card .caption *{ color:#fff !important; }
+  /* Reflejo que cruza la tarjeta activa */
+  .item.is-active .card::before{
+    content:""; position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit;
+    background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.18) 50%, transparent 58%);
+    background-size: 250% 100%; animation: shine 3.2s ease-in-out infinite;
+  }
+  @keyframes shine{ 0%{ background-position:150% 0; } 60%,100%{ background-position:-60% 0; } }
+  @media (hover:hover){
+    .item:not(.is-active):hover .card{ filter:none; }
+    .item:hover .card img{ transform: scale(1.04); }
+  }
+
+  /* ===== Ripple Material ===== */
+  .ripple{ overflow:hidden; }
+  .ripple::after{
+    content:""; position:absolute; inset:0; border-radius:inherit;
+    background: currentColor; opacity:0; transition: opacity .2s;
+  }
+  .ripple:hover::after{ opacity:.08; }
+  .ripple:active::after{ opacity:.16; }
+
+  /* ===== Modal (modal.js usa style.display = 'flex' / 'none') ===== */
+  .modal-bg{ display:none; }
+  .modal{ animation: modalIn .35s cubic-bezier(.2,0,0,1); }
+  @keyframes modalIn{
+    from{ opacity:0; transform: translateY(24px) scale(.97); }
+    to{ opacity:1; transform:none; }
+  }
+  #pdfCanvas{ max-width:100%; height:auto; display:block; margin:0 auto; }
+  .pdf-container::-webkit-scrollbar{ width:10px; }
+  .pdf-container::-webkit-scrollbar-thumb{ background: var(--xb-green); border-radius:999px; }
+</style>
+</head>
+
+<body class="bg-aurora min-h-full text-[var(--md-on-surface)] antialiased overflow-x-hidden">
+
+  <!-- Fondo animado -->
+  <div class="ambient"><div class="particles"><span style="left:5%;animation-duration:14s;animation-delay:0s"></span><span style="left:14%;animation-duration:18s;animation-delay:3s"></span><span style="left:23%;animation-duration:12s;animation-delay:6s"></span><span style="left:33%;animation-duration:20s;animation-delay:1s"></span><span style="left:42%;animation-duration:16s;animation-delay:8s"></span><span style="left:51%;animation-duration:13s;animation-delay:4s"></span><span style="left:60%;animation-duration:19s;animation-delay:2s"></span><span style="left:68%;animation-duration:15s;animation-delay:7s"></span><span style="left:77%;animation-duration:17s;animation-delay:5s"></span><span style="left:86%;animation-duration:12s;animation-delay:9s"></span><span style="left:94%;animation-duration:21s;animation-delay:3s"></span><span style="left:38%;animation-duration:22s;animation-delay:11s"></span></div></div>
+
+  <!-- Overlay + loader -->
+  <div class="white-overlay fixed inset-0 z-[1000]" style="background:radial-gradient(60rem 40rem at 50% 60%, #eaf6e4, #ffffff 70%)"></div>
+
+  <div class="loader-screen fixed inset-0 z-[1001] flex flex-col items-center justify-center gap-6">
+    <div class="boot-ring" id="bootRing"></div>
+    <div class="loader text-6xl sm:text-7xl font-black tracking-widest text-[var(--md-primary)]">
       <span>H</span>
       <span class="italic">O</span>
       <span>L</span>
       <span class="italic">A</span>
     </div>
+    <div class="h-1 w-40 rounded-full bg-black/10 overflow-hidden">
+      <div class="h-full w-1/3 rounded-full bg-[var(--xb-green)] shadow-[0_0_12px_#5dc21e]"
+           style="animation: slide 1.2s ease-in-out infinite;"></div>
+    </div>
+    <button id="soundHint" class="sound-hint hidden items-center gap-2 rounded-full bg-white border border-black/10 px-4 py-2 text-sm text-[var(--xb-green)] font-medium shadow-[var(--elev-3)] cursor-pointer">
+      <span class="material-symbols-rounded text-lg">volume_up</span> Toca para activar el sonido
+    </button>
   </div>
-<div class="wrap" id="wrap">
-  <div id="left" class="arrow">&#9664;</div>
-  <div id="right" class="arrow">&#9654;</div>
-  <div id="carousel" class="carousel">
-    <div class="item" data-pdf="assets/pdf/Bachiller academico.pdf"><img src="assets/img/Bachilleracademicopage-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Cómo resolver problemas y tomar decisiones.pdf"><img src="assets/img/Cómoresolverproblemasdecisiones_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Curso De excel Intermedio.pdf"><img src="assets/img/CursoDeexcelIntermedio_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Curso de power bi.pdf"><img src="assets/img/Cursodepowerbi_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/cursodec.pdf"><img src="assets/img/Curso de unitycconnet_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Habilidades de comunicacion Iberoamericana.pdf"><img src="assets/img/Habilidades_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Tecnologo en Analisis y desarrollo de software.pdf"><img src="assets/img/Tecnologo en Analisis y desarrollo de software_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Tecnico En programacion de software.pdf"><img src="assets/img/Tecnico En programacion de software_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Introduccion a el desarrollo Backend.pdf"><img src="assets/img/IntroducciondesarrolloBackend_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Visualizacion de datos para bi.pdf"><img src="assets/img/Visualizacion de datos para bi_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Introduccion a las matematicas.pdf"><img src="assets/img/Introducciona las matematicas_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/Microsoft Power Apps.pdf"><img src="assets/img/Microsoft Power Apps_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/curso de python.pdf"><img src="assets/img/curso de python_page-0001.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/curso n8n.pdf"><img src="assets/img/curso n8n.jpg"></div>
-    <div class="item" data-pdf="assets/pdf/certificado-INGLES.pdf"><img src="assets/img/certificado-INGLES_page-0001.jpg"></div>
 
+<script>
+  /* ===== Sonido de inicio (estilo arranque de consola) =====
+     Sintetizado en el navegador: zumbido grave que crece + barrido de aire + golpe brillante.
+     Los navegadores bloquean el audio hasta que el usuario toca la página; si pasa,
+     se muestra "Toca para activar el sonido" mientras está el HOLA. */
+  (function(){
+    const HIT = 1.9;               // segundo en que suena el golpe
+    let played = false;
 
+    function impulse(ctx, secs){
+      const len = ctx.sampleRate * secs, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++){
+        const d = buf.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 3);
+      }
+      return buf;
+    }
 
-  </div>
-  <div class="title">Haz clic en un certificado para abrir el PDF</div>
-</div>
-<div class="modal-bg" id="modalBg">
-  <div class="modal">
-    <span class="close" id="closeModal">&times;</span>
-    <div class="pdf-container">
-      <canvas id="pdfCanvas"></canvas>
+    function bootSound(ctx){
+      const t0 = ctx.currentTime + 0.05;
+      const out = ctx.createGain(); out.gain.value = 0.9;
+      const comp = ctx.createDynamicsCompressor();
+      const verb = ctx.createConvolver(); verb.buffer = impulse(ctx, 2.8);
+      const wet = ctx.createGain(); wet.gain.value = 0.45;
+      out.connect(comp); comp.connect(ctx.destination);
+      out.connect(verb); verb.connect(wet); wet.connect(comp);
+
+      // 1) Zumbido grave que crece (acorde La con quinta, desafinado para que suene ancho)
+      const padFilter = ctx.createBiquadFilter();
+      padFilter.type = 'lowpass'; padFilter.Q.value = 6;
+      padFilter.frequency.setValueAtTime(180, t0);
+      padFilter.frequency.exponentialRampToValueAtTime(2600, t0 + HIT);
+      padFilter.frequency.exponentialRampToValueAtTime(400, t0 + HIT + 1.4);
+      const padGain = ctx.createGain();
+      padGain.gain.setValueAtTime(0.0001, t0);
+      padGain.gain.exponentialRampToValueAtTime(0.12, t0 + HIT - 0.1);
+      padGain.gain.exponentialRampToValueAtTime(0.0001, t0 + HIT + 1.6);
+      padFilter.connect(padGain); padGain.connect(out);
+      [55, 110, 164.8, 220].forEach(f => [-7, 7].forEach(det => {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+        o.connect(padFilter); o.start(t0); o.stop(t0 + HIT + 1.7);
+      }));
+
+      // 2) Barrido de aire que sube hasta el golpe
+      const nLen = ctx.sampleRate * (HIT + 0.1), nBuf = ctx.createBuffer(1, nLen, ctx.sampleRate);
+      const nd = nBuf.getChannelData(0); for (let i = 0; i < nLen; i++) nd[i] = Math.random()*2-1;
+      const noise = ctx.createBufferSource(); noise.buffer = nBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2;
+      bp.frequency.setValueAtTime(300, t0);
+      bp.frequency.exponentialRampToValueAtTime(7000, t0 + HIT);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.0001, t0);
+      nGain.gain.exponentialRampToValueAtTime(0.18, t0 + HIT - 0.05);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, t0 + HIT + 0.05);
+      noise.connect(bp); bp.connect(nGain); nGain.connect(out);
+      noise.start(t0); noise.stop(t0 + HIT + 0.1);
+
+      // 3) Destellos que suben antes del golpe
+      [440, 554.4, 659.3, 880, 1108.7].forEach((f, i) => {
+        const t = t0 + 0.6 + i * 0.22;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = f * 2;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.05, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.4);
+      });
+
+      // 4) Golpe: bombo grave + acorde brillante tipo campana
+      const th = t0 + HIT;
+      const kick = ctx.createOscillator(), kg = ctx.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(140, th);
+      kick.frequency.exponentialRampToValueAtTime(38, th + 0.5);
+      kg.gain.setValueAtTime(0.0001, th);
+      kg.gain.exponentialRampToValueAtTime(0.9, th + 0.01);
+      kg.gain.exponentialRampToValueAtTime(0.0001, th + 0.9);
+      kick.connect(kg); kg.connect(out); kick.start(th); kick.stop(th + 1);
+
+      [880, 1108.7, 1318.5, 1760].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, th);
+        g.gain.exponentialRampToValueAtTime(0.11 - i*0.02, th + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, th + 1.8);
+        o.connect(g); g.connect(out); o.start(th); o.stop(th + 1.9);
+      });
+      return HIT + 0.05;
+    }
+
+    function visualHit(delay){
+      setTimeout(() => {
+        const hola = document.querySelector('.loader');
+        const ring = document.getElementById('bootRing');
+        hola && hola.classList.add('hit');
+        ring && ring.classList.add('go');
+      }, delay * 1000);
+    }
+
+    function loaderVisible(){ return !document.body.classList.contains('loaded'); }
+
+    function start(){
+      if (played || !loaderVisible()) return;
+      try{
+        const ctx = window.__bootCtx || new (window.AudioContext || window.webkitAudioContext)();
+        window.__bootCtx = ctx;
+        const go = () => {
+          if (played || ctx.state !== 'running') return false;
+          played = true;
+          visualHit(bootSound(ctx));
+          hideHint();
+          return true;
+        };
+        if (!go()) ctx.resume().then(go).catch(()=>{});
+        setTimeout(() => { if (!played) showHint(); }, 250);
+      }catch(e){}
+    }
+
+    const hint = document.getElementById('soundHint');
+    function showHint(){ if (hint && loaderVisible()){ hint.classList.remove('hidden'); hint.classList.add('inline-flex'); } }
+    function hideHint(){ if (hint){ hint.classList.add('hidden'); hint.classList.remove('inline-flex'); } }
+
+    // Intento automático al cargar; si el navegador lo bloquea, al primer toque/clic/tecla
+    start();
+    ['pointerdown','touchstart','keydown'].forEach(ev =>
+      window.addEventListener(ev, start, { once:true, passive:true }));
+    hint && hint.addEventListener('click', start);
+  })();
+</script>
+
+  <!-- Top app bar -->
+  <header class="sticky top-0 z-40 backdrop-blur-xl bg-white/70 border-b border-black/5">
+    <div class="mx-auto max-w-6xl px-4 sm:px-5 h-14 sm:h-16 flex items-center gap-2 sm:gap-3">
+      <span class="material-symbols-rounded text-[var(--md-primary)] text-2xl sm:text-3xl">workspace_premium</span>
+      <h1 class="text-base sm:text-xl font-medium tracking-tight truncate">Galería de certificaciones</h1>
+      <span class="ml-auto shrink-0 inline-flex items-center gap-1 rounded-full bg-[var(--xb-green)] px-3 py-1 text-xs sm:text-sm text-white font-medium shadow-[0_4px_14px_rgba(16,124,16,.35)]">
+        <span class="material-symbols-rounded text-base">verified</span>
+        15<span class="hidden sm:inline">&nbsp;certificados</span>
+      </span>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 pt-8 sm:pt-14 pb-12 sm:pb-16">
+    <section class="text-center mb-4 sm:mb-12">
+      <p class="inline-flex items-center gap-2 text-xs uppercase tracking-[.2em] text-[var(--md-primary)] font-bold mb-3"><span class="w-6 h-[3px] rounded-full bg-[var(--xb-lime)]"></span>Formación y logros<span class="w-6 h-[3px] rounded-full bg-[var(--xb-lime)]"></span></p>
+      <h2 class="text-3xl sm:text-5xl font-light tracking-tight bg-gradient-to-r from-[#0b5a0b] via-[#107c10] to-[#5dc21e] bg-clip-text text-transparent">Mis <span class="font-bold">certificaciones</span></h2>
+      <p class="mt-3 text-[var(--md-on-surface-variant)] max-w-xl mx-auto text-sm sm:text-base">
+        <span class="md:hidden">Desliza con el dedo para recorrer la galería.</span>
+        <span class="hidden md:inline">Usa las flechas del teclado o los botones para recorrer la galería.</span>
+      </p>
+    </section>
+
+    <!-- Carrusel -->
+    <div class="stage -mx-4 px-0 py-6 -my-6">
+    <div class="wrap relative w-full h-[360px] select-none overflow-visible" id="wrap">
+
+      <button id="left" aria-label="Anterior"
+        class="arrow ripple absolute left-1 sm:left-4 top-1/2 -translate-y-1/2 z-[200] hidden md:grid place-items-center
+               w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--md-primary-container)] text-[var(--md-primary)]
+               shadow-[var(--elev-3)] hover:shadow-[var(--elev-5)] transition-shadow cursor-pointer">
+        <span class="material-symbols-rounded text-3xl">chevron_left</span>
+      </button>
+
+      <button id="right" aria-label="Siguiente"
+        class="arrow ripple absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 z-[200] hidden md:grid place-items-center
+               w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--md-primary-container)] text-[var(--md-primary)]
+               shadow-[var(--elev-3)] hover:shadow-[var(--elev-5)] transition-shadow cursor-pointer">
+        <span class="material-symbols-rounded text-3xl">chevron_right</span>
+      </button>
+
+      <div id="carousel" class="carousel relative w-full h-full">
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Bachiller academico.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Bachilleracademicopage-0001.jpg" alt="Bachiller académico" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">school</span><p class="text-sm font-medium truncate">Bachiller académico</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Cómo resolver problemas y tomar decisiones.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Cómoresolverproblemasdecisiones_page-0001.jpg" alt="Resolver problemas y tomar decisiones" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">psychology</span><p class="text-sm font-medium truncate">Resolver problemas y decisiones</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Curso De excel Intermedio.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/CursoDeexcelIntermedio_page-0001.jpg" alt="Excel intermedio" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">table_chart</span><p class="text-sm font-medium truncate">Excel intermedio</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Curso de power bi.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Cursodepowerbi_page-0001.jpg" alt="Power BI" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">bar_chart</span><p class="text-sm font-medium truncate">Power BI</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/cursodec.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Curso de unitycconnet_page-0001.jpg" alt="Curso de C#" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">code</span><p class="text-sm font-medium truncate">Curso de C#</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Habilidades de comunicacion Iberoamericana.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Habilidades_page-0001.jpg" alt="Habilidades de comunicación" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">forum</span><p class="text-sm font-medium truncate">Habilidades de comunicación</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Tecnologo en Analisis y desarrollo de software.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Tecnologo en Analisis y desarrollo de software_page-0001.jpg" alt="Tecnólogo en Análisis y Desarrollo de Software" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">workspace_premium</span><p class="text-sm font-medium truncate">Tecnólogo ADSO</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Tecnico En programacion de software.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Tecnico En programacion de software_page-0001.jpg" alt="Técnico en Programación de Software" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">terminal</span><p class="text-sm font-medium truncate">Técnico en Programación</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Introduccion a el desarrollo Backend.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/IntroducciondesarrolloBackend_page-0001.jpg" alt="Introducción al desarrollo Backend" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">dns</span><p class="text-sm font-medium truncate">Desarrollo Backend</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Visualizacion de datos para bi.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Visualizacion de datos para bi_page-0001.jpg" alt="Visualización de datos para BI" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">insights</span><p class="text-sm font-medium truncate">Visualización de datos BI</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Introduccion a las matematicas.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Introducciona las matematicas_page-0001.jpg" alt="Introducción a las matemáticas" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">functions</span><p class="text-sm font-medium truncate">Matemáticas</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/Microsoft Power Apps.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/Microsoft Power Apps_page-0001.jpg" alt="Microsoft Power Apps" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">apps</span><p class="text-sm font-medium truncate">Microsoft Power Apps</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/curso de python.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/curso de python_page-0001.jpg" alt="Curso de Python" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">data_object</span><p class="text-sm font-medium truncate">Python</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/curso n8n.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/curso n8n.jpg" alt="Curso n8n" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">account_tree</span><p class="text-sm font-medium truncate">Automatización con n8n</p></div>
+          </div>
+        </div>
+
+        <div class="item cursor-pointer" data-pdf="assets/pdf/certificado-INGLES.pdf">
+          <div class="card ripple relative h-full rounded-3xl bg-[var(--md-surface-container)] shadow-[var(--elev-3)] border border-black/5 overflow-hidden flex flex-col">
+            <div class="frame flex-1 grid place-items-center overflow-hidden p-3">
+              <img src="assets/img/certificado-INGLES_page-0001.jpg" alt="Certificado de inglés" class="max-h-full max-w-full object-contain transition-transform duration-500" draggable="false">
+            </div>
+            <div class="caption px-4 py-3 flex items-center gap-2 transition-colors duration-300"><span class="material-symbols-rounded text-[var(--xb-green)] text-xl">translate</span><p class="text-sm font-medium truncate">Inglés</p></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    </div>
+
+    <!-- Aviso (fuera del carrusel para que no se monte sobre las tarjetas) -->
+    <div class="title mt-4 sm:mt-8 flex justify-center">
+        <span class="inline-flex items-center gap-2 rounded-full bg-white/80 backdrop-blur border border-black/5 px-4 py-2 text-sm text-[var(--md-on-surface-variant)] shadow-[var(--elev-1)]">
+          <span class="material-symbols-rounded text-[var(--md-primary)] text-lg md:hidden">swipe</span>
+          <span class="material-symbols-rounded text-[var(--md-primary)] text-lg hidden md:inline">touch_app</span>
+          <span class="md:hidden">Desliza · toca el del centro para abrirlo</span>
+          <span class="hidden md:inline">Haz clic en un certificado para abrir el PDF</span>
+        </span>
+    </div>
+  </main>
+
+  <!-- Modal visor PDF -->
+  <div class="modal-bg fixed inset-0 z-[300] items-center justify-center p-2 sm:p-6 bg-[#0b2a0b]/35 backdrop-blur-md" id="modalBg">
+    <div class="modal w-full max-w-4xl max-h-[96dvh] sm:max-h-[92vh] flex flex-col rounded-3xl sm:rounded-[28px] bg-[var(--md-surface-container)] shadow-[0_0_60px_rgba(16,124,16,.30)] border border-black/5 overflow-hidden">
+
+      <!-- Barra superior del diálogo -->
+      <div class="flex items-center gap-1 sm:gap-2 px-3 sm:px-6 h-14 sm:h-16 border-b border-black/5 shrink-0 bg-white">
+        <span class="material-symbols-rounded text-[var(--md-primary)]">picture_as_pdf</span>
+        <h3 class="font-medium hidden sm:block">Certificado</h3>
+
+        <div class="ml-auto flex items-center gap-1">
+          <button id="prev" aria-label="Página anterior"
+            class="ripple relative grid place-items-center w-10 h-10 rounded-full text-[var(--md-on-surface-variant)] cursor-pointer">
+            <span class="material-symbols-rounded">navigate_before</span>
+          </button>
+          <span class="text-sm tabular-nums text-[var(--md-on-surface-variant)] px-1">
+            <span id="pageNum">1</span> / <span id="pageCount">1</span>
+          </span>
+          <button id="next" aria-label="Página siguiente"
+            class="ripple relative grid place-items-center w-10 h-10 rounded-full text-[var(--md-on-surface-variant)] cursor-pointer">
+            <span class="material-symbols-rounded">navigate_next</span>
+          </button>
+
+          <span class="close ripple relative grid place-items-center w-10 h-10 ml-1 rounded-full bg-[var(--xb-green)] text-white cursor-pointer hover:bg-[var(--xb-dark)] transition-colors" id="closeModal" role="button" aria-label="Cerrar">
+            <span class="material-symbols-rounded pointer-events-none">close</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Lienzo del PDF -->
+      <div class="pdf-container flex-1 overflow-auto p-2 sm:p-6 bg-[#eef3ec]">
+        <canvas id="pdfCanvas" class="rounded-xl shadow-[var(--elev-3)] bg-white"></canvas>
+      </div>
     </div>
   </div>
-</div>
+
 </body>
 <script src="js/modal.js"></script>
 <script src="js/carga.js"></script>
+<script>
+  // Solo visual: marca con .is-active la tarjeta central (la que modal.js deja con z-index 100)
+  (function(){
+    const items = document.querySelectorAll('#carousel .item');
+    const mark = () => items.forEach(it => it.classList.toggle('is-active', it.style.zIndex === '100'));
+    const obs = new MutationObserver(mark);
+    items.forEach(it => obs.observe(it, { attributes:true, attributeFilter:['style'] }));
+    mark();
+  })();
+</script>
 </html>
